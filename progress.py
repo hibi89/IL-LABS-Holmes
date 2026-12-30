@@ -10,6 +10,45 @@ from method_report import require
 from check_lab import digest,read,inspect
 import search_policy as search
 import continuations as cont
+import fieldwork
+import scientist
+from tempfile import TemporaryDirectory
+
+
+def verify_tasks(folder,replay=False):
+    cfg=read(folder/"protocol")
+    source=Path(fieldwork.__file__).read_bytes().replace(b"\r\n",b"\n")
+    require(sha256(source).hexdigest()==cfg["source"],"field source")
+    prior=[]
+    for path in sorted(folder.glob("[0-9][0-9][0-9].json")):
+        x=read(path)
+        i=int(path.stem)
+        seed=280517+i
+        blocks,mode=fieldwork.choose(prior,seed)
+        parent=digest(prior[-1]) if prior else None
+        require(x["plan"]==read(path.with_suffix(".plan"))==dict(index=i,blocks=blocks,mode=mode,
+                seed=seed,parent=parent) and x["blocks"]==blocks,"field plan")
+        root=folder/f"run-{i:03d}"
+        rows=read(root/"observed.json")
+        require(len(rows)==108 and sum(r["value"] for r in rows)/108==x["success"],"field observation")
+        plan=scientist.propose(rows)
+        require(digest(plan)==digest(x["question"]),"question")
+        require(digest(dict(plan=plan,observations=digest(rows)))==digest(read(root/"question.json")),"question receipt")
+        if plan:
+            data=read(root/"confirmation.json")
+            verdict=scientist.decide(plan,data)
+            verdict["digest"]=digest(data)
+            require(not {tuple(r["order"]) for r in data}.intersection(tuple(r["order"]) for r in rows),"overlap")
+        else:
+            verdict=dict(status="no interaction",accepted=False)
+        require(digest(verdict)==digest(x["decision"])==digest(read(root/"decision.json")),"field decision")
+        if replay:
+            with TemporaryDirectory() as tmp:
+                scientist.study(Path(tmp),blocks,seed,[40,80,160])
+                for item in Path(tmp).glob("*.json"):
+                    require(item.read_bytes()==(root/item.name).read_bytes(),"field replay")
+        prior.append(x)
+    return prior
 
 
 def verify_history(folder,replay=False):
@@ -111,6 +150,8 @@ def report(root,replay=False):
     studies=[("h004",method_report.inspect),("h008",inspect),("h011",inspect),("h016",verify_search)]
     if (root/"h023").is_dir():
         studies.append(("h023",verify_history))
+    if (root/"h028").is_dir():
+        studies.append(("h028",verify_tasks))
     for k,fn in studies:
         folder=root/k
         x=fn(folder,replay)
@@ -118,7 +159,8 @@ def report(root,replay=False):
         total,gaps=slots(cfg,x,now)
         sets[k]=x
         count=sum(row["plan"]["base"]!=row["retained"] if k=="h004" else
-                  row["decision"]=="candidate" if k=="h008" else row["changed"] for row in x)
+                  row["decision"]=="candidate" if k=="h008" else
+                  row["decision"]["accepted"] if k=="h028" else row["changed"] for row in x)
         lines.append(f"| {k.upper()} | {len(x)} / {total} | {gaps or '없음'} | {count} |")
     lines+=["","## H004 · 확인 자료의 정답 / 오답 / 보류", "",
             "| 질문 한도 | 가설을 구분하는 질문 | 무작위 |","|---|---:|---:|"]
@@ -137,8 +179,15 @@ def report(root,replay=False):
         rows=sets["h016"]
         counts=[sum(x["test"][m][key] for x in rows) for m in ("original","base")]
         lines.append(f"| {key[8:]} | {counts[0]} | {counts[1]} | {6*len(rows)} |")
+    if "h028" in sets:
+        studies=sets["h028"]
+        questions=sum(bool(x["question"]) for x in studies)
+        decisions=[x["decision"] for x in studies if x["decision"]["accepted"]]
+        lines+=["","## H028 · 블록 규칙을 바꾼 시험","",
+                f"{len(studies)}개 과제 중 {questions}개에서 질문을 골랐다. {len(decisions)}개에서 해당 한도에 한해 후보를 추천했다. "
+                f"그중 {sum(x['example'] is not None for x in decisions)}개에는 여전히 확인된 반례가 있다."]
     lines+=["","각 회차의 확인 결과는 뒤의 질문을 고르는 데 쓰인다. 같은 순열이 다시 나올 수 있다. "
-            "H008은 후보 수이고 나머지는 실제 방식 변경 횟수다. 대조용 자료에 맞춰 고른 결과를 외부 검증으로 간주하지 않는다."]
+            "H008은 후보 수, H028은 해당 조건에서의 추천 수다. 나머지는 방식 변경 횟수다. 대조용 자료에 맞춰 고른 결과를 외부 검증으로 간주하지 않는다."]
     return "\n".join(lines)+"\n"
 
 

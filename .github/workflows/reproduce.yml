@@ -23,3 +23,5 @@ jobs:
           node test_mvp.cjs
       - name: Relearn all 96 permutations and compare by partition refinement
         run: python3 -B crosscheck.py
+      - name: Regenerate all recorded study outcomes
+        run: python3 -B -u receipts.py LEDGER.json
