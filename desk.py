@@ -1,8 +1,6 @@
 """Local file chooser for comparison-only use."""
 import json
 from pathlib import Path
-import tkinter as tk
-from tkinter import filedialog, messagebox
 import webbrowser
 from audit import audit, html
 from evidence import example
@@ -14,6 +12,7 @@ def render(path, result):
 
 
 def choose(demo=False):
+    from tkinter import filedialog, messagebox
     try:
         if demo:
             data = json.loads(Path(__file__).with_name("votes.json").read_text())
@@ -39,6 +38,7 @@ def choose(demo=False):
 
 
 if __name__ == "__main__":
+    import tkinter as tk
     root = tk.Tk()
     root.title("HOLMES · 독립 검증실")
     root.configure(bg="#102334", padx=35, pady=30)

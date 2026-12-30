@@ -80,6 +80,8 @@ def experiment(folder,orders,budgets,modes):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("folder",type=Path)
+    p.add_argument("--history",action="store_true")
     a=p.parse_args()
     orders=json.loads(Path(__file__).with_name("H018-plan.json").read_bytes())["orders"]
-    experiment(a.folder,orders,(320,640),("base","observed","late","alternate","early"))
+    modes=("history","minimal","switch") if a.history else ("base","observed","late","alternate","early")
+    experiment(a.folder,orders,(320,640),modes)
