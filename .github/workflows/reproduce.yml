@@ -1,0 +1,25 @@
+name: Reproduce HOLMES evidence
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch the requested public revision without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Regression tests
+        run: |
+          python3 --version
+          python3 -B -m unittest
+          node test_mvp.cjs
+      - name: Relearn all 96 permutations and compare by partition refinement
+        run: python3 -B crosscheck.py
