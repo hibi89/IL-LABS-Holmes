@@ -1,0 +1,45 @@
+{
+  "kind": "rows",
+  "permission": "compare-only",
+  "sources": {
+    "reference": "fixture",
+    "before": "v1",
+    "after": "v2"
+  },
+  "reference": [
+    [
+      "A01",
+      "A",
+      100
+    ],
+    [
+      "A02",
+      "B",
+      100
+    ]
+  ],
+  "before": [
+    [
+      "A01",
+      "B",
+      100
+    ],
+    [
+      "A02",
+      "A",
+      100
+    ]
+  ],
+  "after": [
+    [
+      "A02",
+      "B",
+      100
+    ],
+    [
+      "A01",
+      "A",
+      100
+    ]
+  ]
+}

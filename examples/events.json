@@ -1,0 +1,40 @@
+{
+  "kind": "events",
+  "permission": "compare-only",
+  "sources": {
+    "reference": "fixture",
+    "before": "v1",
+    "after": "v2"
+  },
+  "reference": [
+    [
+      "A12",
+      "resolved",
+      15
+    ],
+    [
+      "B01",
+      "added",
+      16
+    ]
+  ],
+  "before": [
+    [
+      "B01",
+      "added",
+      16
+    ]
+  ],
+  "after": [
+    [
+      "A12",
+      "resolved",
+      15
+    ],
+    [
+      "B01",
+      "added",
+      16
+    ]
+  ]
+}
