@@ -6,11 +6,16 @@ from html import escape
 import json
 from pathlib import Path
 import sys
+import unicodedata
 from tempfile import NamedTemporaryFile
 
-VERSION = "0.2"
+VERSION = "0.3"
 FIELDS = {"kind", "reference", "before", "after", "sources", "permission"}
 SIDES = ("reference", "before", "after")
+
+
+def identity(value):
+    return unicodedata.normalize("NFKC", value).casefold().strip()
 
 
 def unique(pairs):
@@ -59,7 +64,7 @@ def compare(case, side):
     votes = [a == b for a, b in zip(summary(ref), summary(obs))]
     mismatch = next((i for i in range(max(len(ref), len(obs)))
                      if ref[i:i+1] != obs[i:i+1]), None)
-    shared = case["sources"]["reference"].strip() == case["sources"][side].strip()
+    shared = identity(case["sources"]["reference"]) == identity(case["sources"][side])
     return dict(status="미확인" if shared else ("반례 확인" if mismatch is not None else "범위 내 일치"),
                 same_source=shared, summary_checks=votes,
                 missed_by_all=all(votes) and mismatch is not None,
@@ -69,7 +74,7 @@ def compare(case, side):
 
 def audit(raw, expected=None):
     digest = sha256(raw).hexdigest()
-    if expected and digest != expected:
+    if expected is not None and digest != expected:
         raise ValueError("input changed")
     if len(raw) > 2_000_000:
         raise ValueError("oversized case")
@@ -81,18 +86,25 @@ def audit(raw, expected=None):
 
 def html(result):
     panel_note = ""
+    if "anchor" in result:
+        decision = {0:"수정 후 기준 일치",1:"수정 후 차이 확인",2:"미확인 · 공통 출처"}[result["exit"]]
+        panel_note = (f'<h2>{decision}</h2><p>{escape(result["claim"])}</p>'
+                      f'기준 지문 대조 완료 · {escape(result["anchor"][:16])} · 출처는 제출자 신고 기준')
     if "model_votes" in result:
         panel_note = (f'<p>합성 사례 D{int(result["model_case"])} · Qwen3 4B 기존 질문 / ID 대조 질문 '
                       f'→ {escape(" / ".join(result["model_votes"]))} · 수정 후는 정상 대조군입니다.</p>')
     cards = []
     for key, title in (("before","수정 전"),("after","수정 후")):
         r = result[key]
-        facts = " · ".join("일치" if v else "불일치" for v in r["summary_checks"])
+        names = ("건수","총액","팀별 합계") if result["kind"] == "rows" else ("건수","고유 ID 수","사건 종류")
+        facts = " · ".join(k + (" 일치" if v else " 불일치") for k,v in zip(names,r["summary_checks"]))
         detail = r["first"]
         diff = "차이 없음"
         if detail:
             diff = (f'첫 차이 {detail["position"]}번째\n기준 {detail["expected"]}\n관찰 {detail["observed"]}')
         alert = "요약 검사 세 개가 모두 놓침" if r["missed_by_all"] else ""
+        if r["same_source"]:
+            alert = "공통 출처로 인한 미확인 · " + alert
         cards.append(f'<section>{title}<h2>{r["status"]}</h2>{facts}<p>{alert}</p><pre>{escape(diff)}</pre></section>')
     return f"""<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -107,6 +119,30 @@ section{{background:#193649;padding:24px;border-top:4px solid #62dccb}}h2{{color
 <details><summary>검증 기록과 입력 지문</summary><pre>{escape(json.dumps(result,ensure_ascii=False,indent=2))}</pre></details></html>"""
 
 
+def publish(folder, files):
+    folder.mkdir(exist_ok=True, parents=True)
+    for name, data in files.items():
+        target = folder/name
+        if target.is_symlink() or (target.exists() and target.read_bytes() != data):
+            raise ValueError("conflicting report, choose another output folder")
+    for name, data in files.items():
+        target = folder/name
+        if target.exists():
+            if target.read_bytes() != data:
+                raise ValueError("conflicting report")
+            continue
+        with NamedTemporaryFile(dir=folder,delete=False) as f:
+            f.write(data)
+        tmp = Path(f.name)
+        try:
+            if sys.platform == "win32":
+                tmp.rename(target)
+            else:
+                target.hardlink_to(tmp)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("file", type=Path)
@@ -117,24 +153,8 @@ def main():
         result = audit(f.read(2_000_001), args.expect)
     if args.out:
         folder = args.out / result["sha256"]
-        folder.mkdir(exist_ok=True, parents=True)
-        for name, data in (("report.json",json.dumps(result,ensure_ascii=False,indent=2)),
-                           ("report.html",html(result))):
-            target = folder/name
-            if target.exists():
-                if target.read_bytes() != data.encode():
-                    raise ValueError("conflicting report, choose another output folder")
-                continue
-            with NamedTemporaryFile(dir=folder,delete=False) as f:
-                f.write(data.encode())
-            tmp = Path(f.name)
-            try:
-                if sys.platform == "win32":
-                    tmp.rename(target)
-                else:
-                    target.hardlink_to(tmp)
-            finally:
-                tmp.unlink(missing_ok=True)
+        publish(folder, {"report.json":json.dumps(result,ensure_ascii=False,indent=2).encode(),
+                         "report.html":html(result).encode()})
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 2 if result["after"]["same_source"] else int(result["after"]["first"] is not None)
 

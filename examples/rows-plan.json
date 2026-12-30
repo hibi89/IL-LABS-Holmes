@@ -1,0 +1,22 @@
+{
+  "case_id": "rows-01",
+  "permission": "compare-only",
+  "kind": "rows",
+  "reference": [
+    [
+      "A01",
+      "A",
+      100
+    ],
+    [
+      "A02",
+      "B",
+      100
+    ]
+  ],
+  "lineage": [
+    "ledger",
+    "oracle"
+  ],
+  "claim": "Preserve order assignments"
+}

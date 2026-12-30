@@ -1,0 +1,38 @@
+{
+  "case_id": "events-01",
+  "permission": "compare-only",
+  "kind": "events",
+  "before": {
+    "data": [
+      [
+        "B01",
+        "added",
+        16
+      ]
+    ],
+    "lineage": [
+      "before",
+      "collector"
+    ],
+    "revision": "v1"
+  },
+  "after": {
+    "data": [
+      [
+        "A12",
+        "resolved",
+        15
+      ],
+      [
+        "B01",
+        "added",
+        16
+      ]
+    ],
+    "lineage": [
+      "after",
+      "collector"
+    ],
+    "revision": "v2"
+  }
+}

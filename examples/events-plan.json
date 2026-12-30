@@ -1,0 +1,22 @@
+{
+  "case_id": "events-01",
+  "permission": "compare-only",
+  "kind": "events",
+  "reference": [
+    [
+      "A12",
+      "resolved",
+      15
+    ],
+    [
+      "B01",
+      "added",
+      16
+    ]
+  ],
+  "lineage": [
+    "ledger",
+    "oracle"
+  ],
+  "claim": "Preserve all events in order"
+}
