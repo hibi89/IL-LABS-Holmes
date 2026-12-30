@@ -9,6 +9,43 @@ import method_report
 from method_report import require
 from check_lab import digest,read,inspect
 import search_policy as search
+import continuations as cont
+
+
+def verify_history(folder,replay=False):
+    cfg=read(folder/"protocol")
+    for name,h in cfg["sources"].items():
+        data=Path(__file__).with_name(name+".py").read_bytes().replace(b"\r\n",b"\n")
+        require(sha256(data).hexdigest()==h,"history source")
+    prior=[]
+    for path in sorted(folder.glob("[0-9][0-9][0-9].json")):
+        x=read(path)
+        i=int(path.stem)
+        seed=231700+i
+        rng=cont.Random(seed)
+        orders=[]
+        while len(orders)<8:
+            order=rng.sample(range(6),6)
+            if order not in orders:
+                orders.append(order)
+        base,new=cont.choose(prior,seed)
+        b=(320,640,1024)[i%3]
+        parent=digest(prior[-1]) if prior else None
+        require(x["plan"]==read(path.with_suffix(".plan"))==dict(index=i,base=base,candidate=new,
+                orders=orders,budget=b,parent=parent),"history plan")
+        keep=True
+        for k,group in (("development",orders[:4]),("validation",orders[4:])):
+            rows=read(path.with_suffix("."+k))
+            for name,config in (("base",base),("candidate",new)):
+                samples=rows[name]
+                require(len(samples)==4 and all(item["calls"]<=b for item in samples),"history budget")
+                require(cont.summarize(samples)==x[k][name],"history score")
+                if replay:
+                    require(digest(cont.trial(config,group,b))==digest(samples),"history replay")
+            keep=keep and x[k]["candidate"][0]>x[k]["base"][0]
+        require(x["changed"]==keep and x["retained"]==(new if keep else base),"history decision")
+        prior.append(x)
+    return prior
 
 
 def verify_search(folder,replay=False):
@@ -71,7 +108,10 @@ def report(root,replay=False):
            "", "| 실험 | 완료 / 예정 | 지난 구간 중 빠진 번호 | 채택 또는 후보 횟수 |",
            "|---|---:|---|---:|"]
     sets={}
-    for k,fn in [("h004",method_report.inspect),("h008",inspect),("h011",inspect),("h016",verify_search)]:
+    studies=[("h004",method_report.inspect),("h008",inspect),("h011",inspect),("h016",verify_search)]
+    if (root/"h023").is_dir():
+        studies.append(("h023",verify_history))
+    for k,fn in studies:
         folder=root/k
         x=fn(folder,replay)
         cfg=read(folder/"protocol")
