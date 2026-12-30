@@ -5,9 +5,21 @@ import distinguish as d
 import capacity
 import transfer_question as t
 import sequence as seq
+import continuations
+import rivals
 
 
 class Capacity(unittest.TestCase):
+    def test_policy_budget(self):
+        for method in [rivals.Rivals("votes"),continuations.Questions(["yes","short",1,2])]:
+            calls=[]
+            def oracle(w):
+                calls.append(w)
+                return t.oracle(w)
+            result=branch.train(6,oracle,160,42,method)
+            self.assertEqual(len(set(calls)),160)
+            self.assertEqual(len(calls),result["calls"])
+
     def test_number(self):
         m=t.reference()
         for n in range(5):

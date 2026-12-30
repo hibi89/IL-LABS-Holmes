@@ -40,6 +40,8 @@ def train(width,oracle,limit,seed,method,teacher=None):
         return dict(edges=edges,accept=[query(p) for p in prefixes]),prefixes,leaves
     def challenges():
         yield from list(cache)
+        if hasattr(method,"hypothesize"):
+            yield from method.hypothesize(machine,prefixes,[n["suffix"] for n in nodes if "suffix" in n],dict(cache))
         if callable(method):
             yield from method(tuple(range(width)),(),tuple(prefixes),dict(cache))
         while True:
