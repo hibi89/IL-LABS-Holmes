@@ -2,6 +2,10 @@
 
 **[최종 설계 3.0 · 연구 목적과 완성 기준](HOLMES.md)**
 
+**[판매 전 독립 검수](sales_review/README.md)** · [상품 제출서](sales_review/제출서.md) · [구매자 손익 계산기](sales_review/검수실.html)
+
+구매자가 지불할 이유와 판매 약속을 열 가지 항목으로 검토한다. 검수한 파일·가격·판본이 판매 직전에도 같은지 로컬에서 대조할 수 있다. 실제 상품의 판정과 구매자 자료는 포함하지 않는다.
+
 **[한 명령으로 질문 선택부터 반례·채택 판단까지 실행하기](LOOP.md)** · [320회 안에 가설을 고친 방법과 한계](BOTTLENECK.md) · [Linux 재현 기록](https://github.com/hibi89/IL-LABS-Holmes/actions/runs/52726594039)
 
 [연구 노트 · 실제 모델 96회와 다음 질문을 고르는 실험](RESEARCH.md)

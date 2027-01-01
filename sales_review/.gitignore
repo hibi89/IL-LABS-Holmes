@@ -1,0 +1,8 @@
+*
+!.gitignore
+!README.md
+!제출서.md
+!검수실.html
+!gate.py
+!test_gate.py
+!__init__.py
